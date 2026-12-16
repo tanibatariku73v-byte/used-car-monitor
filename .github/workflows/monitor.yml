@@ -1,0 +1,39 @@
+name: Used Car Monitor
+
+on:
+  schedule:
+    # 日本時間の 8:00, 14:00, 20:00 に自動実行（UTC表記）
+    - cron: '0 23,5,11 * * *'
+  workflow_dispatch: # GitHub画面から手動でテスト実行も可能
+
+permissions:
+  contents: write
+
+jobs:
+  run-monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run monitor script
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python monitor.py
+
+      - name: Commit updated seen_cars.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add seen_cars.json
+          git diff --staged --quiet || git commit -m "Update seen cars"
+          git push
